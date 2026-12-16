@@ -44,6 +44,12 @@ def stage(destination):
     for name in ['FOG_DARKNESS','FOG_POWDER_SNOW']:
         text=re.sub(r'(?m)^#define '+name+r'$', '// Not available on 1.8.9: '+name,text)
     p.write_text(text)
+    # Toaster clamps all lower-hemisphere lookup elevations to the horizon.
+    # Legacy dark-sky/void geometry then paints a bright horizon over the void.
+    # Bound only the basic lower sky; textured resource-pack layers stay intact.
+    replace(shaders/'program/overworld/gbuffers_skybasic.fsh',
+            'gl_FragData[0] = vec4(color*sunVec.w,1.0);',
+            '// Cera lower-sky geometry must not extend the bright horizon to nadir.\n    float belowHorizon = smoothstep(0.0, 0.25, -fragpos.y);\n    float daylight = smoothstep(-0.08, 0.12, sunVec.y);\n    vec3 lowerSky = mix(vec3(0.0015, 0.002, 0.003), vec3(0.012, 0.018, 0.028), daylight);\n    gl_FragData[0] = vec4(mix(color*sunVec.w, lowerSky, belowHorizon), 1.0);')
     # Full scene initialization is essential with layered/partially covered skies.
     replace(shaders/'program/overworld/deferred.fsh','const bool colortex1Clear = false;',
             '// Cera: resource-pack sky layers must not blend with previous frames.\nconst bool colortex1Clear = true;')
