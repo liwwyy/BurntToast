@@ -51,6 +51,16 @@ def main():
             assert pack.read('VARIANT').startswith(b'Cera 1.8.9')
             for name in ['FOG_DARKNESS','FOG_POWDER_SNOW']:
                 assert all(name not in line for line in props.splitlines() if line.startswith(('screen.','sliders=')))
+        for path in staged.rglob('*'):
+            if not path.is_file() or path.suffix not in ('.fsh','.vsh','.glsl'):continue
+            source=path.read_text()
+            import re
+            assert not re.search(r'\bcolortex1[A-Za-z0-9_]*',source),path
+            for targets in re.findall(r'DRAWBUFFERS:([0-9]+)',source):assert '1' not in targets,path
+        assert 'const bool colortex3Clear = true;' in (staged/'program/overworld/deferred.fsh').read_text()
+        assert 'colortex3Format = R11F_G11F_B10F' in (staged/'lib/buffers.glsl').read_text()
+        assert 'DRAWBUFFERS:32' in (staged/'program/overworld/gbuffers_hand.fsh').read_text()
+        assert 'texture2D(colortex3' in (staged/'program/overworld/composite.fsh').read_text()
         # Unique numeric ID/metadata mappings; prevent ambiguous vegetation IDs.
         mappings={}
         for line in (staged/'block.properties').read_text().splitlines():

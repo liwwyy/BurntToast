@@ -68,32 +68,19 @@ void main(){gl_Position=gl_Vertex;color=vec4(1);lmtexcoord=vec4(0.5);shadowPos=v
         # Zero-alpha pixels discard and must not mark the hand mask.
         r.texture(0,(0.4,0.5,0.6,0));r.glClear(0x4000);r.draw()
         assert all(v==0.0 for v in r.pixels(1)[0::4]);checks+=1
-    # Exercise the actual adapted basic-sky fragment at nadir and horizon.
-    # A bright horizon lookup must not turn the entire lower sky white.
+    # Reproduce installed SwanSong clear semantics: colortex1 is white,
+    # while colortex3 is black. Uncovered pixels must start black, and
+    # resource-pack alpha layers must blend against that fresh frame.
     r.glDrawBuffers(1,(U*1)(0x8CE0));r.glDisable(0x0BE2)
-    uniformMatrix=r.bind(r.gl,'glUniformMatrix4fv',None,[U,c.c_int,U,c.POINTER(F)])
-    uniform2=r.bind(r.gl,'glUniform2f',None,[c.c_int,F,F])
-    with tempfile.TemporaryDirectory() as temporary:
-        staged=build.stage(temporary);validate.SHADERS=staged
-        fragment=validate.expand(staged/'gbuffers_skybasic.fsh')
-        vertex='''#version 330 compatibility
-flat out vec4 sunVec;uniform vec4 testSun;
-void main(){gl_Position=gl_Vertex;sunVec=testSun;}
-'''
-        p=r.program(vertex,fragment)
-        r.uniform(p,'gaux1',1)
-        uniform2(r.glGetUniformLocation(p,b'texelSize'),1/8,1/8)
-        identity=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]
-        uniformMatrix(r.glGetUniformLocation(p,b'gbufferModelViewInverse'),1,0,(F*16)(*identity))
-        for daylight,expected in [(1.0,[0.012,0.018,0.028]),(-1.0,[0.0015,0.002,0.003])]:
-            r.uniform(p,'testSun',(0.0,daylight,0.0,1.0))
-            for horizon in [0.1,100.0]:
-                r.texture(1,(horizon,horizon,horizon,1))
-                projection=[0.0]*12+[0.0,-1.0,0.0,1.0]
-                uniformMatrix(r.glGetUniformLocation(p,b'gbufferProjectionInverse'),1,0,(F*16)(*projection))
-                r.draw();actual=r.pixels()[:3]
-                assert max(abs(a-b) for a,b in zip(actual,expected))<1e-5,actual
-                checks+=1
-    print(f'PASS: {checks} OpenGL sky blend/history, translucent hand-mask and lower-sky day/night regression cases')
+    r.glUseProgram(r.program('#version 330 compatibility\nvoid main(){gl_Position=gl_Vertex;}',
+        '#version 330 compatibility\nvoid main(){gl_FragData[0]=vec4(0.1,0.2,0.3,0.25);}'))
+    results=[]
+    for clear in [(1,1,1,1),(0,0,0,0)]:
+        r.glClearColor(*clear);r.glClear(0x4000)
+        before=r.pixels();assert before[:3]==list(clear[:3])
+        r.glEnable(0x0BE2);r.glBlendFunc(0x0302,0x0303);r.draw()
+        results.append(r.pixels()[:3]);r.glDisable(0x0BE2);checks+=1
+    assert all(v<0.1 for v in results[1]) and all(v>0.7 for v in results[0])
+    print(f'PASS: {checks} OpenGL sky blend/history, translucent hand-mask and SwanSong white-versus-black clear regression cases')
 
 if __name__=='__main__': main()

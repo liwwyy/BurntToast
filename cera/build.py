@@ -44,12 +44,6 @@ def stage(destination):
     for name in ['FOG_DARKNESS','FOG_POWDER_SNOW']:
         text=re.sub(r'(?m)^#define '+name+r'$', '// Not available on 1.8.9: '+name,text)
     p.write_text(text)
-    # Toaster clamps all lower-hemisphere lookup elevations to the horizon.
-    # Legacy dark-sky/void geometry then paints a bright horizon over the void.
-    # Bound only the basic lower sky; textured resource-pack layers stay intact.
-    replace(shaders/'program/overworld/gbuffers_skybasic.fsh',
-            'gl_FragData[0] = vec4(color*sunVec.w,1.0);',
-            '// Cera lower-sky geometry must not extend the bright horizon to nadir.\n    float belowHorizon = smoothstep(0.0, 0.25, -fragpos.y);\n    float daylight = smoothstep(-0.08, 0.12, sunVec.y);\n    vec3 lowerSky = mix(vec3(0.0015, 0.002, 0.003), vec3(0.012, 0.018, 0.028), daylight);\n    gl_FragData[0] = vec4(mix(color*sunVec.w, lowerSky, belowHorizon), 1.0);')
     # Full scene initialization is essential with layered/partially covered skies.
     replace(shaders/'program/overworld/deferred.fsh','const bool colortex1Clear = false;',
             '// Cera: resource-pack sky layers must not blend with previous frames.\nconst bool colortex1Clear = true;')
@@ -73,6 +67,18 @@ block.79=79
     # Remove overlapping broad mappings: each legacy state should have one ID.
     replace(shaders/'block.properties','block.10001=6 18 30 31 32 37 38 39 40 59 83 104 105 106 111 115 141 142 161 175 176 177',
             'block.10001=30 32 104 105 111 176 177')
+    # Installed SwanSong ColorBuffers.clear hardcodes colortex1 to WHITE and
+    # ignores colortexNClearColor. Use unused colortex3 (black default) for
+    # scene radiance instead; preserve colortex2 mask / colortex4 lighting LUT.
+    replace(shaders/'program/overworld/deferred.fsh',
+            'const bool colortex3Clear = false;', '// colortex3 is the scene target in this Cera build.')
+    for path in shaders.rglob('*'):
+        if not path.is_file() or path.suffix not in ('.glsl','.fsh','.vsh'): continue
+        text=path.read_text()
+        text=re.sub(r'\bcolortex1(?=[A-Za-z0-9_]*\b)', 'colortex3', text)
+        text=re.sub(r'(DRAWBUFFERS:)([0-9]+)',
+                    lambda match: match[1]+match[2].replace('1','3'),text)
+        path.write_text(text)
     for name in ['CREDITS.txt','LICENSE.md']:
         shutil.copyfile(ROOT/name,destination/name)
     shutil.copytree(ROOT/'licenses',destination/'licenses')
