@@ -1,0 +1,58 @@
+name: Cera compatibility build
+on:
+  push:
+    paths: ['cera/**', 'shaders/**', '.github/scripts/**', '.github/workflows/cera.yml']
+    tags: ['cera-v*']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  cera:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update && sudo apt-get install -y glslang-tools libegl1 libgl1 libgl1-mesa-dri
+      - name: Validate Cera and byte-identical Iris isolation
+        run: python cera/check.py
+      - name: Exercise sky history and hand masking on OpenGL
+        run: python cera/render_checks.py
+      - name: Verify separate Cera tag
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: test "$RELEASE_TAG" = "cera-v$(cat cera/VERSION)"
+      - name: Package both distinct variants
+        run: |
+          python .github/scripts/package.py
+          python cera/build.py
+      - uses: actions/upload-artifact@v7
+        with:
+          name: BurntToast-Iris-and-Cera
+          path: |
+            dist/BurntToast_v*.zip*
+            dist/BurntToast_Cera_1.8.9_v*.zip*
+          if-no-files-found: error
+  draft-release:
+    if: startsWith(github.ref, 'refs/tags/cera-v')
+    needs: cera
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with:
+          name: BurntToast-Iris-and-Cera
+          path: dist
+      - name: Create separate Cera prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then exit 0; fi
+          gh release create "$RELEASE_TAG" dist/*.zip dist/*.sha256 --verify-tag --draft --prerelease \
+            --title "BurntToast Cera $RELEASE_TAG — Minecraft 1.8.9" --notes-file cera/RELEASE_NOTES.md
