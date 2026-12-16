@@ -31,7 +31,7 @@ def main():
         # Cera supplies MC_VERSION=10809 and does not define IS_IRIS.
         # Expand and compile directly instead of the Iris-only compile_pair.
         import subprocess
-        for name,overrides in validate.VARIANTS.items():
+        for name,overrides in {**validate.VARIANTS,'native_sky':{'CERA_RESOURCEPACK_SKY':None}}.items():
             for vertex in pairs:
                 paths=[]
                 for suffix,stage in [('.vsh','.vert'),('.fsh','.frag')]:
@@ -61,6 +61,8 @@ def main():
         assert 'colortex3Format = R11F_G11F_B10F' in (staged/'lib/buffers.glsl').read_text()
         assert 'DRAWBUFFERS:32' in (staged/'program/overworld/gbuffers_hand.fsh').read_text()
         assert 'texture2D(colortex3' in (staged/'program/overworld/composite.fsh').read_text()
+        assert '#define MIN_VISIBILITY_STRENGTH 0.20' in (staged/'lib/settings.glsl').read_text()
+        assert 'CERA_RESOURCEPACK_SKY' in (staged/'shaders.properties').read_text()
         # Unique numeric ID/metadata mappings; prevent ambiguous vegetation IDs.
         mappings={}
         for line in (staged/'block.properties').read_text().splitlines():

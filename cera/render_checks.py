@@ -81,6 +81,19 @@ void main(){gl_Position=gl_Vertex;color=vec4(1);lmtexcoord=vec4(0.5);shadowPos=v
         r.glEnable(0x0BE2);r.glBlendFunc(0x0302,0x0303);r.draw()
         results.append(r.pixels()[:3]);r.glDisable(0x0BE2);checks+=1
     assert all(v<0.1 for v in results[1]) and all(v>0.7 for v in results[0])
-    print(f'PASS: {checks} OpenGL sky blend/history, translucent hand-mask and SwanSong white-versus-black clear regression cases')
+    # Resource-pack mode must leave sky pixels untouched; the native sky
+    # path remains available for packs without custom sky textures.
+    r.glDisable(0x0BE2)
+    with tempfile.TemporaryDirectory() as temporary:
+        staged=build.stage(temporary);validate.SHADERS=staged
+        vertex='#version 330 compatibility\nflat out vec4 sunVec;void main(){gl_Position=gl_Vertex;sunVec=vec4(0,1,0,1);}'
+        p=r.program(vertex,validate.expand(staged/'gbuffers_skybasic.fsh'))
+        r.glClearColor(0.03,0.1,0.2,1);r.glClear(0x4000)
+        before=r.pixels();r.draw();assert r.pixels()==before
+        checks+=1
+        fragment='#version 330 compatibility\n#define BT_OVERWORLD\n'+validate.expand(staged/'lib/settings.glsl')+validate.expand(staged/'lib/surface.glsl')+'\nvoid main(){gl_FragData[0]=vec4(btSurfaceLight(vec3(0)),1);}'
+        r.program('#version 330 compatibility\nvoid main(){gl_Position=gl_Vertex;}',fragment)
+        r.draw();assert all(abs(v-0.20)<1e-5 for v in r.pixels()[:3]);checks+=1
+    print(f'PASS: {checks} OpenGL sky blend/history, translucent hand-mask and SwanSong clear, custom-sky isolation and illumination regression cases')
 
 if __name__=='__main__': main()

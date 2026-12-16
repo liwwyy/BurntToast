@@ -3,7 +3,7 @@
 By liwwyy. This is a separate port of BurntToast Iris v0.1.5 for Minecraft 1.8.9,
 Argentum 1.3.1 and Cera 1.3.1 (SwanSong 1.3.6-175-gec54224).
 
-Select `BurntToast_Cera_1.8.9_v0.1.2.zip` in Cera's shader menu. Iris users should
+Select `BurntToast_Cera_1.8.9_v0.1.3.zip` in Cera's shader menu. Iris users should
 use the original BurntToast release asset instead. Cera releases use independent
 `cera-v…` tags and versions. Never substitute this ZIP for the Iris build.
 
@@ -37,3 +37,10 @@ not proof of visual correctness or performance.
 Cera v0.1.2: the Fatcat void ghosting and white polygon fixes were confirmed
 in-game by the user. Other texture packs/dimensions still need normal visual
 regression coverage. The Iris package remains byte-identical to v0.1.5.
+
+v0.1.3 uses the saved original BurntToast minimum-light value of 0.20.
+Resource-pack Sky is on by default to avoid adding native sky haze underneath
+Fatcat. Turn it off under Atmospherics when using packs without custom skies.
+Exposure, sky texture brightness and Iris source files remain unchanged.
+
+The user confirmed the v0.1.3 sky tint and brightness changes in-game.

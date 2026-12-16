@@ -44,6 +44,19 @@ def stage(destination):
     for name in ['FOG_DARKNESS','FOG_POWDER_SNOW']:
         text=re.sub(r'(?m)^#define '+name+r'$', '// Not available on 1.8.9: '+name,text)
     p.write_text(text)
+    # Match the user's saved original BurntToast illumination setting; keep
+    # exposure and tone mapping unchanged so custom sky is not brightened.
+    replace(shaders/'lib/settings.glsl', '#define MIN_VISIBILITY_STRENGTH 0.08', '#define MIN_VISIBILITY_STRENGTH 0.20')
+    p=shaders/'lib/settings.glsl'
+    p.write_text(p.read_text()+'\n#define CERA_RESOURCEPACK_SKY\n')
+    p=shaders/'shaders.properties'
+    props=p.read_text().replace('MIN_VISIBILITY_STRENGTH=0.08','MIN_VISIBILITY_STRENGTH=0.20')
+    props=props.replace('screen.Atmospherics=', 'screen.Atmospherics=CERA_RESOURCEPACK_SKY ')
+    p.write_text(props)
+    replace(shaders/'program/overworld/gbuffers_skybasic.fsh', 'void main() {',
+            'void main() {\n#ifdef CERA_RESOURCEPACK_SKY\n    // Avoid adding native sky radiance beneath resource-pack sky layers.\n    discard;\n#endif')
+    p=shaders/'lang/en_US.lang'
+    p.write_text(p.read_text()+'\noption.CERA_RESOURCEPACK_SKY=Resource-pack Sky\noption.CERA_RESOURCEPACK_SKY.comment=Use with Fatcat or other custom-sky resource packs. Suppresses the native untextured sky layer to avoid a pale overlay. Disable for packs without custom skies.\n')
     # Full scene initialization is essential with layered/partially covered skies.
     replace(shaders/'program/overworld/deferred.fsh','const bool colortex1Clear = false;',
             '// Cera: resource-pack sky layers must not blend with previous frames.\nconst bool colortex1Clear = true;')
